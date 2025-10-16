@@ -20,14 +20,10 @@ void loop_diagnostic() {
     lastUpdate = millis();
   }
 
-  // // Show same pattern on all 4 digits
-  // for (int i = 0; i < 4; i++) {
-  //   showDigit(i, getPatternByte(allPatterns[currentIndex]), false);
-  //   delay(2);
-  // }
-  static short waitTime = 1000;
+  // Show same pattern on all 4 digits
+  static int waitTime = 300;
   for (int i = 0; i < 4; i++) {
-    runStartupAnimation(i, waitTime);
+    showDigit(i, getPatternByte(allPatterns[currentIndex]), false);
     delay(waitTime);
   }
 }

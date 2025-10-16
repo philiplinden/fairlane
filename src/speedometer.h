@@ -150,6 +150,9 @@ void loop_speedometer() {
     }
   }
 
+  // TODO: off if no lock, flash if searching, green if locked
+  // use the built-in LED on the shield
+
   if (gps.charsProcessed() < 10 && millis() > 5000) {
     gpsState = GPS_NO_LOCK;
     displayValid = false;

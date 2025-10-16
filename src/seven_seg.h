@@ -3,8 +3,38 @@
 
 #include <Arduino.h>
 
+enum class DisplayType {
+  COMMON_CATHODE,
+  COMMON_ANODE
+};
+
+// Private pin states based on display type
+namespace PinState {
+  static bool segmentOn;
+  static bool segmentOff;
+  static bool digitOn;
+  static bool digitOff;
+  
+  void setDisplayType(DisplayType type) {
+    if (type == DisplayType::COMMON_CATHODE) {
+      segmentOn = HIGH;
+      segmentOff = LOW;
+      digitOn = LOW;
+      digitOff = HIGH;
+    } else { // COMMON_ANODE
+      segmentOn = LOW;
+      segmentOff = HIGH;
+      digitOn = HIGH;
+      digitOff = LOW;
+    }
+  }
+}
+
 // Forward declaration for runStartupAnimation
-bool runStartupAnimation(int digit, unsigned short anim_delay_millis = 100);
+bool runStartupAnimation(int digit, unsigned short anim_delay_millis = 50);
+
+// Function to initialize the display
+void initDisplay(DisplayType type = DisplayType::COMMON_CATHODE, bool play_animation = true);
 
 // Physical pin order from wiring:
 // p0=GPS RX, p1=UART TX (not used), p2=A, p3=E, p4=D, p5=F, p6=DP, p7=D4
@@ -19,13 +49,15 @@ namespace DisplayPins {
 }
 
 // Common cathode display (segments HIGH = on, digits LOW = on)
+// 7-segment pattern: ABCDEFG.DP -> bit 0-7 (LSB = A, MSB = DP)
+// Segments: A=top, B=top-right, C=bottom-right, D=bottom, E=bottom-left,
+// F=top-left, G=middle
 
-// 7-segment patterns (ABCDEFG.DP format)
-// Segments: A=top, B=top-right, C=bottom-right, D=bottom, E=bottom-left, F=top-left, G=middle
+// Invalid characters / characters with no good expression
+const byte INVALID = 0b00000010;
 
 // Numbers 0-9
-const byte DIGIT_0 = 0b11111100;
-const byte DIGIT_1 = 0b11000000;
+const byte DIGIT_1 = 0b00110000;
 const byte DIGIT_2 = 0b11011010;
 const byte DIGIT_3 = 0b11110010;
 const byte DIGIT_4 = 0b01100110;
@@ -34,10 +66,11 @@ const byte DIGIT_6 = 0b10111110;
 const byte DIGIT_7 = 0b11100000;
 const byte DIGIT_8 = 0b11111110;
 const byte DIGIT_9 = 0b11110110;
+const byte DIGIT_0 = 0b11111100;
 
 const byte digitPatterns[10] = {
-  DIGIT_0, DIGIT_1, DIGIT_2, DIGIT_3, DIGIT_4,
-  DIGIT_5, DIGIT_6, DIGIT_7, DIGIT_8, DIGIT_9
+  DIGIT_1, DIGIT_2, DIGIT_3, DIGIT_4,
+  DIGIT_5, DIGIT_6, DIGIT_7, DIGIT_8, DIGIT_9, DIGIT_0
 };
 
 // Letters A-Z (best approximations on 7-segment)
@@ -75,7 +108,6 @@ const byte DASH = 0b00000010;      // middle bar
 const byte UNDERSCORE = 0b00010000; // bottom bar
 const byte DEGREE = 0b11100110;    // degree
 enum class SevenSeg {
-    ZERO,
     ONE,
     TWO,
     THREE, 
@@ -85,6 +117,7 @@ enum class SevenSeg {
     SEVEN, 
     EIGHT, 
     NINE,
+    ZERO,
     A,
     B,
     C,
@@ -94,8 +127,10 @@ enum class SevenSeg {
     G,
     H, 
     I, 
-    J, 
+    J,
+    K,
     L,
+    M,
     N, 
     O, 
     P, 
@@ -104,6 +139,9 @@ enum class SevenSeg {
     S, 
     T, 
     U, 
+    V,
+    W,
+    X,
     Y,
     Z,
     BLANK, 
@@ -116,7 +154,6 @@ enum class SevenSeg {
 // Get byte pattern for a SevenSeg enum value
 byte getPatternByte(SevenSeg pattern) {
     switch (pattern) {
-        case SevenSeg::ZERO: return DIGIT_0;
         case SevenSeg::ONE: return DIGIT_1;
         case SevenSeg::TWO: return DIGIT_2;
         case SevenSeg::THREE: return DIGIT_3;
@@ -126,6 +163,7 @@ byte getPatternByte(SevenSeg pattern) {
         case SevenSeg::SEVEN: return DIGIT_7;
         case SevenSeg::EIGHT: return DIGIT_8;
         case SevenSeg::NINE: return DIGIT_9;
+        case SevenSeg::ZERO: return DIGIT_0;
 
         case SevenSeg::A: return LETTER_A;
         case SevenSeg::B: return LETTER_B;
@@ -137,7 +175,9 @@ byte getPatternByte(SevenSeg pattern) {
         case SevenSeg::H: return LETTER_H;
         case SevenSeg::I: return LETTER_I;
         case SevenSeg::J: return LETTER_J;
+        case SevenSeg::K: return INVALID;
         case SevenSeg::L: return LETTER_L;
+        case SevenSeg::M: return INVALID;
         case SevenSeg::N: return LETTER_N;
         case SevenSeg::O: return LETTER_O;
         case SevenSeg::P: return LETTER_P;
@@ -146,6 +186,9 @@ byte getPatternByte(SevenSeg pattern) {
         case SevenSeg::S: return LETTER_S;
         case SevenSeg::T: return LETTER_T;
         case SevenSeg::U: return LETTER_U;
+        case SevenSeg::V: return INVALID;
+        case SevenSeg::W: return INVALID;
+        case SevenSeg::X: return INVALID;
         case SevenSeg::Y: return LETTER_Y;
         case SevenSeg::Z: return LETTER_Z;
 
@@ -159,13 +202,15 @@ byte getPatternByte(SevenSeg pattern) {
 }
 
 // Get all patterns in order for diagnostic cycling
-const SevenSeg allPatternsArray[35] = {
-    SevenSeg::ZERO, SevenSeg::ONE, SevenSeg::TWO, SevenSeg::THREE, SevenSeg::FOUR,
+const SevenSeg allPatternsArray[40] = {
+    SevenSeg::ONE, SevenSeg::TWO, SevenSeg::THREE, SevenSeg::FOUR,
     SevenSeg::FIVE, SevenSeg::SIX, SevenSeg::SEVEN, SevenSeg::EIGHT, SevenSeg::NINE,
+    SevenSeg::ZERO, 
     SevenSeg::A, SevenSeg::B, SevenSeg::C, SevenSeg::D, SevenSeg::E, SevenSeg::F,
-    SevenSeg::G, SevenSeg::H, SevenSeg::I, SevenSeg::J, SevenSeg::L,
-    SevenSeg::N, SevenSeg::O, SevenSeg::P, SevenSeg::Q, SevenSeg::R,
-    SevenSeg::S, SevenSeg::T, SevenSeg::U, SevenSeg::Y, SevenSeg::Z,
+    SevenSeg::G, SevenSeg::H, SevenSeg::I, SevenSeg::J, SevenSeg::K, SevenSeg::L,
+    SevenSeg::M, SevenSeg::N, SevenSeg::O, SevenSeg::P, SevenSeg::Q, SevenSeg::R,
+    SevenSeg::S, SevenSeg::T, SevenSeg::U, SevenSeg::V, SevenSeg::W, SevenSeg::X,
+    SevenSeg::Y, SevenSeg::Z,
     SevenSeg::BLANK, SevenSeg::DASH, SevenSeg::UNDERSCORE, SevenSeg::DEGREE
 };
 
@@ -174,8 +219,9 @@ SevenSeg* getAllPatterns() {
 }
 
 size_t getAllPatternsSize() {
-    return 35;
+    return 40;
 }
+
 byte getPattern(char c) {
   if (c >= '0' && c <= '9') {
     return digitPatterns[c - '0'];
@@ -221,48 +267,58 @@ byte getPattern(char c) {
 }
 
 // Initialize display pins
-void initDisplay(bool play_animation = true) {
-  // Initialize segment pins (LOW = off for common cathode)
-  for (int i = 0; i < 8; i++) {
-    pinMode(DisplayPins::segments[i], OUTPUT);
-    digitalWrite(DisplayPins::segments[i], LOW);
-  }
+void initDisplay(DisplayType type = DisplayType::COMMON_CATHODE, bool play_animation = true) {
+  // Set the display type and update pin states
+  PinState::setDisplayType(type);
   
-  // Initialize digit pins (HIGH = off for common cathode)
+  // Set all digit pins as outputs and turn them off
   for (int i = 0; i < 4; i++) {
     pinMode(DisplayPins::digits[i], OUTPUT);
-    digitalWrite(DisplayPins::digits[i], HIGH);
-    if (play_animation) {
+    digitalWrite(DisplayPins::digits[i], PinState::digitOff);
+  }
+  
+  // Set all segment pins as outputs and turn them off
+  for (int i = 0; i < 8; i++) {
+    pinMode(DisplayPins::segments[i], OUTPUT);
+    digitalWrite(DisplayPins::segments[i], PinState::segmentOff);
+  }
+  if (play_animation) {
+    for (int i = 0; i < 4; i++) {
       runStartupAnimation(i);
     }
   }
 }
 
-// Show pattern on specific digit
 void showDigit(int digitIndex, byte pattern, bool decimalPoint = false) {
-  // Turn all digits off (HIGH for common cathode)
+  // Turn all digits off
   for (int i = 0; i < 4; i++) {
-    digitalWrite(DisplayPins::digits[i], HIGH);
+    digitalWrite(DisplayPins::digits[i], PinState::digitOff);
   }
   
   // Set segments A-G
   for (int i = 0; i < 7; i++) {
-    digitalWrite(DisplayPins::segments[i], bitRead(pattern, 7 - i));
+    bool segmentState = bitRead(pattern, 7 - i) ? PinState::segmentOn : PinState::segmentOff;
+    digitalWrite(DisplayPins::segments[i], segmentState);
   }
   
   // Set DP
-  digitalWrite(DisplayPins::segments[7], decimalPoint ? HIGH : LOW);
+  digitalWrite(DisplayPins::segments[7], decimalPoint ? PinState::segmentOn : PinState::segmentOff);
   
-  // Turn on this digit (LOW for common cathode)
-  digitalWrite(DisplayPins::digits[digitIndex], LOW);
+  // Turn on this digit
+  digitalWrite(DisplayPins::digits[digitIndex], PinState::digitOn);
 }
 
 // Run startup animation - returns true when complete
-bool runStartupAnimation(int digit, unsigned short anim_delay_millis = 100) {
+bool runStartupAnimation(int digit, unsigned short anim_delay_millis) {
   for (int segment = 0; segment < 8; segment++) {
-    showDigit(digit, DisplayPins::segments[segment]);
+    byte pattern = 1 << segment;
+    showDigit(digit, pattern);
     delay(anim_delay_millis);
   }
+
+  showDigit(digit, 0, true);
+  delay(anim_delay_millis);
+  showDigit(digit, 0, false);
   return true; // Animation complete
 }
 

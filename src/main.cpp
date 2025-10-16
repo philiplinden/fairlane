@@ -1,12 +1,15 @@
 // Fairlane GPS Speedometer
 // Button: External momentary switch between A0 and GND
 
-#include "speedometer.h"
+#include "display_diagnostic.h"
+// #include "speedometer.h"
 
 void setup() {
-  setup_speedometer();
+  setup_diagnostic();
+  // setup_speedometer();
 }
 
 void loop() {
-  loop_speedometer();
+  loop_diagnostic();
+  // loop_speedometer();
 }

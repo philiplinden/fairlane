@@ -54,16 +54,17 @@ src/
 ├── main.cpp                 # Entry point
 ├── seven_seg.h              # 7-segment display library
 ├── speedometer.h            # GPS speedometer logic
-├── display_diagnostic.h     # Display test (0-9, A-Z)
-└── button_test.h            # Button pin detection
+└── display_diagnostic.h     # Display test (0-9, A-Z)
 ```
 
 ### Display Library (`seven_seg.h`)
-- Complete alphanumeric patterns (0-9, A-Z)
-- Character mapping function `getPattern(char)`
+- Complete alphanumeric patterns (0-9, A-Z, special characters)
+- Character mapping functions `getPattern(char)` and `getPatternByte(SevenSegPattern)`
+- Comprehensive pattern system with `SevenSegPattern` enum
 - Pin abstraction via `DisplayPins` namespace
-- Common cathode multiplexing
-- PHIL startup animation
+- Common cathode multiplexing with precise timing
+- PHIL startup animation with individual segment control
+- Diagnostic pattern cycling for testing
 
 ### Speedometer Modes
 - **Mode 0 (Test):** PHIL animation → auto-advance to Mode 1
@@ -111,11 +112,7 @@ pio device monitor -b 9600
 Switch to `display_diagnostic.h` in `main.cpp` to run:
 - Cycles 0→1→2→...→9→A→B→...→Z→(DP flash)→repeat
 - Useful for verifying segment wiring
-
-### Button Test  
-Switch to `button_test.h` in `main.cpp` to:
-- Detect which pin a button is connected to
-- Prints pin changes to serial monitor
+- Shows all available alphanumeric patterns
 
 ## Notes
 

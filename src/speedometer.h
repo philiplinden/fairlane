@@ -34,13 +34,6 @@ enum Mode {
 };
 Mode currentMode = MODE_TEST;
 
-// TEST MODE: Run PHIL animation then auto-advance to speed mode
-void runTestMode() {
-  if (runPhilAnimation()) {
-    currentMode = MODE_SPEED; // Animation complete, switch to speed mode
-  }
-}
-
 // Multiplex display
 void updateDisplay() {
   static unsigned long lastUpdate = 0;

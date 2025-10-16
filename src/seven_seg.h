@@ -3,14 +3,19 @@
 
 #include <Arduino.h>
 
+// Forward declaration for runStartupAnimation
+bool runStartupAnimation(int digit, unsigned short anim_delay_millis = 100);
+
 // Physical pin order from wiring:
 // p0=GPS RX, p1=UART TX (not used), p2=A, p3=E, p4=D, p5=F, p6=DP, p7=D4
 // p8=G, p9=C, p10=D2, p11=D1, p12=D3, p13=B
 
 // Private pin mappings
 namespace DisplayPins {
-  const int segments[8] = {2, 13, 9, 4, 3, 5, 8, 6}; // A, B, C, D, E, F, G, DP
-  const int digits[4] = {11, 10, 12, 7};             // D1, D2, D3, D4
+  // D4 G C DP D E B D3 D2 F  A  D1
+  // 2  3 4 5  6 7 8 9  10 11 12 13
+  const int segments[8] = {12, 8, 4, 6, 7, 11, 3, 5}; // A, B, C, D, E, F, G, DP
+  const int digits[4] = {13, 10, 9, 2};               // D1, D2, D3, D4
 }
 
 // Common cathode display (segments HIGH = on, digits LOW = on)
@@ -20,7 +25,7 @@ namespace DisplayPins {
 
 // Numbers 0-9
 const byte DIGIT_0 = 0b11111100;
-const byte DIGIT_1 = 0b11000000; // A,B
+const byte DIGIT_1 = 0b11000000;
 const byte DIGIT_2 = 0b11011010;
 const byte DIGIT_3 = 0b11110010;
 const byte DIGIT_4 = 0b01100110;
@@ -37,48 +42,140 @@ const byte digitPatterns[10] = {
 
 // Letters A-Z (best approximations on 7-segment)
 // Pattern format: ABCDEFG.DP (bit 7-0)
-const byte LETTER_A = 0b11101110; // A,B,C,E,F,G
-const byte LETTER_B = 0b00111110; // C,D,E,F,G (lowercase b)
-const byte LETTER_C = 0b10011100; // A,D,E,F
-const byte LETTER_D = 0b01111010; // B,C,D,E,G (lowercase d)
-const byte LETTER_E = 0b10011110; // A,D,E,F,G
-const byte LETTER_F = 0b10001110; // A,E,F,G
-const byte LETTER_G = 0b10111100; // A,C,D,E,F
-const byte LETTER_H = 0b01101110; // B,C,E,F,G
-const byte LETTER_I = 0b00001100; // E,F
-const byte LETTER_J = 0b01110000; // B,C,D
-const byte LETTER_K = 0b01101110; // same as H (no good K)
-const byte LETTER_L = 0b00011100; // D,E,F
-const byte LETTER_M = 0b11101100; // A,B,C,E,F (partial)
-const byte LETTER_N = 0b00101010; // C,E,G (lowercase n)
-const byte LETTER_O = 0b11111100; // A,B,C,D,E,F (same as 0)
-const byte LETTER_P = 0b11001110; // A,B,E,F,G
-const byte LETTER_Q = 0b11100110; // A,B,C,F,G
-const byte LETTER_R = 0b00001010; // E,G (lowercase r)
-const byte LETTER_S = 0b10110110; // A,C,D,F,G (same as 5)
-const byte LETTER_T = 0b00011110; // D,E,F,G (lowercase t)
-const byte LETTER_U = 0b01111100; // B,C,D,E,F
-const byte LETTER_V = 0b01111100; // same as U
-const byte LETTER_W = 0b01111100; // same as U (no good W)
-const byte LETTER_X = 0b01101110; // same as H (no good X)
-const byte LETTER_Y = 0b01110110; // B,C,D,F,G
-const byte LETTER_Z = 0b11011010; // A,B,D,E,G (same as 2)
+const byte LETTER_A = 0b11101110;
+const byte LETTER_B = 0b00111110;
+const byte LETTER_C = 0b10011100;
+const byte LETTER_D = 0b01111010;
+const byte LETTER_E = 0b10011110;
+const byte LETTER_F = 0b10001110;
+const byte LETTER_G = 0b10111100;
+const byte LETTER_H = 0b01101110;
+const byte LETTER_I = 0b00001100;
+const byte LETTER_J = 0b01110000;
+// No good K
+const byte LETTER_L = 0b00011100;
+// No good M
+const byte LETTER_N = 0b00101010; // lowercase n
+const byte LETTER_O = 0b11111100; // same as 0
+const byte LETTER_P = 0b11001110;
+const byte LETTER_Q = 0b11100110; // lowercase q
+const byte LETTER_R = 0b00001010; // lowercase r
+const byte LETTER_S = 0b10110110; // same as 5
+const byte LETTER_T = 0b00011110; // lowercase t
+const byte LETTER_U = 0b00111000; // lowercase u
+// No good V
+// No good W
+// No good X
+const byte LETTER_Y = 0b01110110; // lowercase y
+const byte LETTER_Z = 0b11011010; // same as 2
 
 // Special characters
 const byte BLANK = 0b00000000;     // All segments off
-const byte DASH = 0b00000010;      // Just segment G (middle bar)
-const byte UNDERSCORE = 0b00010000; // Just segment D (bottom bar)
-const byte DEGREE = 0b11100110;    // ° symbol
+const byte DASH = 0b00000010;      // middle bar
+const byte UNDERSCORE = 0b00010000; // bottom bar
+const byte DEGREE = 0b11100110;    // degree
+enum class SevenSeg {
+    ZERO,
+    ONE,
+    TWO,
+    THREE, 
+    FOUR, 
+    FIVE,
+    SIX, 
+    SEVEN, 
+    EIGHT, 
+    NINE,
+    A,
+    B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H, 
+    I, 
+    J, 
+    L,
+    N, 
+    O, 
+    P, 
+    Q, 
+    R,
+    S, 
+    T, 
+    U, 
+    Y,
+    Z,
+    BLANK, 
+    DASH, 
+    UNDERSCORE, 
+    DEGREE,
+    COUNT  // Always last, for iteration
+};
 
-// Legacy letter names for PHIL
-const byte letterP = LETTER_P;
-const byte letterH = LETTER_H;
-const byte letterI = LETTER_I;
-const byte letterL = LETTER_L;
-const byte blankPattern = BLANK;
-const byte dashPattern = DASH;
+// Get byte pattern for a SevenSeg enum value
+byte getPatternByte(SevenSeg pattern) {
+    switch (pattern) {
+        case SevenSeg::ZERO: return DIGIT_0;
+        case SevenSeg::ONE: return DIGIT_1;
+        case SevenSeg::TWO: return DIGIT_2;
+        case SevenSeg::THREE: return DIGIT_3;
+        case SevenSeg::FOUR: return DIGIT_4;
+        case SevenSeg::FIVE: return DIGIT_5;
+        case SevenSeg::SIX: return DIGIT_6;
+        case SevenSeg::SEVEN: return DIGIT_7;
+        case SevenSeg::EIGHT: return DIGIT_8;
+        case SevenSeg::NINE: return DIGIT_9;
 
-// Get pattern for a character
+        case SevenSeg::A: return LETTER_A;
+        case SevenSeg::B: return LETTER_B;
+        case SevenSeg::C: return LETTER_C;
+        case SevenSeg::D: return LETTER_D;
+        case SevenSeg::E: return LETTER_E;
+        case SevenSeg::F: return LETTER_F;
+        case SevenSeg::G: return LETTER_G;
+        case SevenSeg::H: return LETTER_H;
+        case SevenSeg::I: return LETTER_I;
+        case SevenSeg::J: return LETTER_J;
+        case SevenSeg::L: return LETTER_L;
+        case SevenSeg::N: return LETTER_N;
+        case SevenSeg::O: return LETTER_O;
+        case SevenSeg::P: return LETTER_P;
+        case SevenSeg::Q: return LETTER_Q;
+        case SevenSeg::R: return LETTER_R;
+        case SevenSeg::S: return LETTER_S;
+        case SevenSeg::T: return LETTER_T;
+        case SevenSeg::U: return LETTER_U;
+        case SevenSeg::Y: return LETTER_Y;
+        case SevenSeg::Z: return LETTER_Z;
+
+        case SevenSeg::BLANK: return BLANK;
+        case SevenSeg::DASH: return DASH;
+        case SevenSeg::UNDERSCORE: return UNDERSCORE;
+        case SevenSeg::DEGREE: return DEGREE;
+
+        default: return BLANK;
+    }
+}
+
+// Get all patterns in order for diagnostic cycling
+const SevenSeg allPatternsArray[35] = {
+    SevenSeg::ZERO, SevenSeg::ONE, SevenSeg::TWO, SevenSeg::THREE, SevenSeg::FOUR,
+    SevenSeg::FIVE, SevenSeg::SIX, SevenSeg::SEVEN, SevenSeg::EIGHT, SevenSeg::NINE,
+    SevenSeg::A, SevenSeg::B, SevenSeg::C, SevenSeg::D, SevenSeg::E, SevenSeg::F,
+    SevenSeg::G, SevenSeg::H, SevenSeg::I, SevenSeg::J, SevenSeg::L,
+    SevenSeg::N, SevenSeg::O, SevenSeg::P, SevenSeg::Q, SevenSeg::R,
+    SevenSeg::S, SevenSeg::T, SevenSeg::U, SevenSeg::Y, SevenSeg::Z,
+    SevenSeg::BLANK, SevenSeg::DASH, SevenSeg::UNDERSCORE, SevenSeg::DEGREE
+};
+
+SevenSeg* getAllPatterns() {
+    return const_cast<SevenSeg*>(allPatternsArray);
+}
+
+size_t getAllPatternsSize() {
+    return 35;
+}
 byte getPattern(char c) {
   if (c >= '0' && c <= '9') {
     return digitPatterns[c - '0'];
@@ -95,9 +192,9 @@ byte getPattern(char c) {
       case 'H': return LETTER_H;
       case 'I': return LETTER_I;
       case 'J': return LETTER_J;
-      case 'K': return LETTER_K;
+      // case 'K': return LETTER_K;
       case 'L': return LETTER_L;
-      case 'M': return LETTER_M;
+      // case 'M': return LETTER_M;
       case 'N': return LETTER_N;
       case 'O': return LETTER_O;
       case 'P': return LETTER_P;
@@ -106,9 +203,9 @@ byte getPattern(char c) {
       case 'S': return LETTER_S;
       case 'T': return LETTER_T;
       case 'U': return LETTER_U;
-      case 'V': return LETTER_V;
-      case 'W': return LETTER_W;
-      case 'X': return LETTER_X;
+      // case 'V': return LETTER_V;
+      // case 'W': return LETTER_W;
+      // case 'X': return LETTER_X;
       case 'Y': return LETTER_Y;
       case 'Z': return LETTER_Z;
     }
@@ -119,12 +216,12 @@ byte getPattern(char c) {
   if (c == ' ') return BLANK;
   if (c == '-') return DASH;
   if (c == '_') return UNDERSCORE;
-  if (c == '°') return DEGREE;
+  // if (c == '°') return DEGREE; // TODO: implement degree symbol
   return BLANK;
 }
 
 // Initialize display pins
-void initDisplay() {
+void initDisplay(bool play_animation = true) {
   // Initialize segment pins (LOW = off for common cathode)
   for (int i = 0; i < 8; i++) {
     pinMode(DisplayPins::segments[i], OUTPUT);
@@ -135,6 +232,9 @@ void initDisplay() {
   for (int i = 0; i < 4; i++) {
     pinMode(DisplayPins::digits[i], OUTPUT);
     digitalWrite(DisplayPins::digits[i], HIGH);
+    if (play_animation) {
+      runStartupAnimation(i);
+    }
   }
 }
 
@@ -157,30 +257,13 @@ void showDigit(int digitIndex, byte pattern, bool decimalPoint = false) {
   digitalWrite(DisplayPins::digits[digitIndex], LOW);
 }
 
-// Run PHIL test animation - returns true when complete
-bool runPhilAnimation() {
-  static unsigned long animationStart = 0;
-  
-  if (animationStart == 0) {
-    animationStart = millis();
+// Run startup animation - returns true when complete
+bool runStartupAnimation(int digit, unsigned short anim_delay_millis = 100) {
+  for (int segment = 0; segment < 8; segment++) {
+    showDigit(digit, DisplayPins::segments[segment]);
+    delay(anim_delay_millis);
   }
-  
-  unsigned long elapsed = millis() - animationStart;
-  
-  // Display "PHIL" for 2 seconds
-  if (elapsed < 2000) {
-    showDigit(0, letterP, false);
-    delay(1);
-    showDigit(1, letterH, false);
-    delay(1);
-    showDigit(2, letterI, false);
-    delay(1);
-    showDigit(3, letterL, false);
-    delay(1);
-    return false;
-  } else {
-    return true; // Animation complete
-  }
+  return true; // Animation complete
 }
 
 #endif

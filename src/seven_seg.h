@@ -49,7 +49,8 @@ namespace DisplayPins {
 }
 
 // Common cathode display (segments HIGH = on, digits LOW = on)
-// 7-segment pattern: ABCDEFG.DP -> bit 0-7 (LSB = A, MSB = DP)
+// 7-segment bitmask: 0bABCDEFG. -> bit 0-7 (MSB = A, LSB = DP)
+// so as a bitmask it looks like 0b.GFEDCBA
 // Segments: A=top, B=top-right, C=bottom-right, D=bottom, E=bottom-left,
 // F=top-left, G=middle
 
@@ -57,7 +58,7 @@ namespace DisplayPins {
 const byte INVALID = 0b00000010;
 
 // Numbers 0-9
-const byte DIGIT_1 = 0b00110000;
+const byte DIGIT_1 = 0b01100000;
 const byte DIGIT_2 = 0b11011010;
 const byte DIGIT_3 = 0b11110010;
 const byte DIGIT_4 = 0b01100110;
@@ -75,38 +76,40 @@ const byte digitPatterns[10] = {
 
 // Letters A-Z (best approximations on 7-segment)
 // Pattern format: ABCDEFG.DP (bit 7-0)
-const byte LETTER_A = 0b11101110;
-const byte LETTER_B = 0b00111110;
-const byte LETTER_C = 0b10011100;
-const byte LETTER_D = 0b01111010;
-const byte LETTER_E = 0b10011110;
-const byte LETTER_F = 0b10001110;
-const byte LETTER_G = 0b10111100;
-const byte LETTER_H = 0b01101110;
+const byte LETTER_A = 0b11101110; // A
+const byte LETTER_B = 0b00111110; // b
+const byte LETTER_C = 0b00011010; // c
+const byte LETTER_D = 0b01111010; // d
+const byte LETTER_E = 0b10011110; // E
+const byte LETTER_F = 0b10001110; // F
+const byte LETTER_G = 0b11110110; // g (same as 9)
+const byte LETTER_H = 0b00101110; // h
 const byte LETTER_I = 0b00001100;
-const byte LETTER_J = 0b01110000;
+const byte LETTER_J = 0b01111000; // J
 // No good K
 const byte LETTER_L = 0b00011100;
 // No good M
 const byte LETTER_N = 0b00101010; // lowercase n
-const byte LETTER_O = 0b11111100; // same as 0
-const byte LETTER_P = 0b11001110;
-const byte LETTER_Q = 0b11100110; // lowercase q
-const byte LETTER_R = 0b00001010; // lowercase r
-const byte LETTER_S = 0b10110110; // same as 5
-const byte LETTER_T = 0b00011110; // lowercase t
-const byte LETTER_U = 0b00111000; // lowercase u
+const byte LETTER_O = 0b00111010; // o
+const byte LETTER_P = 0b11001110; // P
+const byte LETTER_Q = 0b11100110; // q
+const byte LETTER_R = 0b00001010; // r
+const byte LETTER_S = 0b10110110; // S (same as 5)
+const byte LETTER_T = 0b00011110; // t
+const byte LETTER_U = 0b00111000; // u
 // No good V
 // No good W
 // No good X
-const byte LETTER_Y = 0b01110110; // lowercase y
-const byte LETTER_Z = 0b11011010; // same as 2
+const byte LETTER_Y = 0b01110110; // y
+const byte LETTER_Z = 0b11011010; // Z (same as 2)
 
 // Special characters
 const byte BLANK = 0b00000000;     // All segments off
 const byte DASH = 0b00000010;      // middle bar
 const byte UNDERSCORE = 0b00010000; // bottom bar
 const byte DEGREE = 0b11100110;    // degree
+const byte DOT = 0b00000001;       // decimal point
+
 enum class SevenSeg {
     ONE,
     TWO,
@@ -148,6 +151,7 @@ enum class SevenSeg {
     DASH, 
     UNDERSCORE, 
     DEGREE,
+    DOT,
     COUNT  // Always last, for iteration
 };
 
@@ -211,7 +215,7 @@ const SevenSeg allPatternsArray[40] = {
     SevenSeg::M, SevenSeg::N, SevenSeg::O, SevenSeg::P, SevenSeg::Q, SevenSeg::R,
     SevenSeg::S, SevenSeg::T, SevenSeg::U, SevenSeg::V, SevenSeg::W, SevenSeg::X,
     SevenSeg::Y, SevenSeg::Z,
-    SevenSeg::BLANK, SevenSeg::DASH, SevenSeg::UNDERSCORE, SevenSeg::DEGREE
+    SevenSeg::BLANK, SevenSeg::DASH, SevenSeg::UNDERSCORE, SevenSeg::DEGREE, SevenSeg::DOT
 };
 
 SevenSeg* getAllPatterns() {
